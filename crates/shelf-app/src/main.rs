@@ -429,6 +429,8 @@ struct Pal {
     text2: Color32,
     text3: Color32,
     accent: Color32,
+    /// Accent colour for small *text* (links, notes): brighter than `accent` on dark glass, deeper on light.
+    link: Color32,
     good: Color32,
     red: Color32,
     orange: Color32,
@@ -452,21 +454,24 @@ impl Pal {
             // Tinted, see-through blue glass.
             panel: Color32::from_rgba_unmultiplied(26, 48, 98, 176),
             panel_edge: Color32::from_white_alpha(78),
-            card: Color32::from_white_alpha(40),
+            // Real white overlays (premultiplied). `from_white_alpha` would add ~+110 to every
+            // channel here and wash out white text.
+            card: Color32::from_rgba_premultiplied(20, 20, 20, 20),
             card_edge: Color32::from_white_alpha(68),
             field: Color32::from_rgba_unmultiplied(8, 20, 56, 90),
-            text: Color32::from_rgb(248, 250, 255),
-            text2: Color32::from_rgb(196, 212, 238),
-            text3: Color32::from_rgb(146, 166, 202),
+            text: Color32::from_rgb(252, 253, 255),
+            text2: Color32::from_rgb(226, 235, 250),
+            text3: Color32::from_rgb(204, 216, 238),
             accent: Color32::from_rgb(52, 120, 246),
-            good: Color32::from_rgb(48, 209, 88),
-            red: Color32::from_rgb(255, 99, 88),
-            orange: Color32::from_rgb(255, 169, 40),
+            link: Color32::from_rgb(184, 218, 255),
+            good: Color32::from_rgb(92, 228, 128),
+            red: Color32::from_rgb(255, 170, 162),
+            orange: Color32::from_rgb(255, 196, 92),
             purple: Color32::from_rgb(191, 110, 250),
             sep: Color32::from_white_alpha(40),
-            fill: Color32::from_white_alpha(40),
-            fill_hover: Color32::from_white_alpha(58),
-            fill_press: Color32::from_white_alpha(76),
+            fill: Color32::from_rgba_premultiplied(16, 16, 16, 16),
+            fill_hover: Color32::from_rgba_premultiplied(28, 28, 28, 28),
+            fill_press: Color32::from_rgba_premultiplied(40, 40, 40, 40),
             well: Color32::from_rgba_unmultiplied(6, 40, 84, 128),
             tonal: Color32::from_rgb(52, 120, 246),
         }
@@ -480,15 +485,17 @@ impl Pal {
             panel: Color32::from_rgba_unmultiplied(226, 238, 255, 196),
             panel_edge: Color32::from_white_alpha(210),
             card: Color32::from_white_alpha(120),
-            card_edge: Color32::from_white_alpha(190),
+            // A faint navy outline so white cards and buttons keep a visible shape on the pale glass.
+            card_edge: Color32::from_rgba_unmultiplied(40, 70, 130, 56),
             field: Color32::from_white_alpha(190),
             text: Color32::from_rgb(18, 32, 66),
-            text2: Color32::from_rgb(70, 90, 130),
-            text3: Color32::from_rgb(120, 138, 172),
-            accent: Color32::from_rgb(0, 112, 245),
-            good: Color32::from_rgb(40, 205, 65),
-            red: Color32::from_rgb(255, 59, 48),
-            orange: Color32::from_rgb(255, 149, 0),
+            text2: Color32::from_rgb(46, 62, 98),
+            text3: Color32::from_rgb(62, 78, 114),
+            accent: Color32::from_rgb(0, 96, 224),
+            link: Color32::from_rgb(0, 76, 190),
+            good: Color32::from_rgb(8, 110, 40),
+            red: Color32::from_rgb(196, 28, 22),
+            orange: Color32::from_rgb(166, 86, 0),
             purple: Color32::from_rgb(175, 82, 222),
             sep: Color32::from_rgba_unmultiplied(40, 70, 130, 36),
             fill: Color32::from_white_alpha(120),
@@ -514,6 +521,7 @@ impl Pal {
             text2: Color32::from_rgb(170, 178, 173),
             text3: Color32::from_rgb(125, 133, 128),
             accent: Color32::from_rgb(146, 208, 170),
+            link: Color32::from_rgb(146, 208, 170),
             good: Color32::from_rgb(146, 208, 170),
             red: Color32::from_rgb(255, 180, 171),
             orange: Color32::from_rgb(255, 183, 77),
@@ -542,6 +550,7 @@ impl Pal {
             text2: Color32::from_rgb(92, 100, 96),
             text3: Color32::from_rgb(135, 142, 138),
             accent: Color32::from_rgb(58, 108, 82),
+            link: Color32::from_rgb(58, 108, 82),
             good: Color32::from_rgb(58, 108, 82),
             red: Color32::from_rgb(186, 26, 26),
             orange: Color32::from_rgb(180, 95, 0),
@@ -556,22 +565,53 @@ impl Pal {
     }
 }
 
+const BACKDROP_COLS: usize = 5;
+const BACKDROP_ROWS: usize = 8;
+/// Light mode washes the wallpaper this far towards white, so dark text always has a pale ground.
+const LIGHT_WASH: f32 = 0.78;
+
+/// The soft blue / teal wallpaper the macOS glass sits on, light mode (before the wash).
+const BACKDROP_LIGHT_SRC: [[(u8, u8, u8); BACKDROP_COLS]; BACKDROP_ROWS] = [
+    [(165, 192, 205), (112, 170, 205), (60, 160, 215), (52, 168, 212), (95, 182, 190)],
+    [(150, 188, 196), (82, 170, 205), (58, 165, 212), (68, 170, 205), (88, 178, 192)],
+    [(172, 172, 125), (92, 165, 192), (40, 132, 215), (34, 126, 220), (60, 152, 215)],
+    [(82, 142, 190), (30, 102, 205), (14, 72, 200), (30, 120, 215), (45, 160, 215)],
+    [(15, 82, 200), (10, 72, 205), (30, 112, 210), (40, 150, 210), (50, 160, 210)],
+    [(20, 100, 210), (30, 110, 200), (70, 150, 200), (120, 176, 205), (150, 186, 205)],
+    [(30, 110, 210), (40, 130, 215), (60, 150, 220), (100, 176, 225), (140, 190, 225)],
+    [(40, 130, 215), (30, 120, 215), (36, 126, 220), (50, 140, 215), (60, 150, 210)],
+];
+
+/// The same layout for dark mode, kept in a deep blue / teal range. White text on the original
+/// pale patches was only 1.2 to 3:1, which made the dark macOS look unreadable on many screens.
+const BACKDROP_DARK: [[(u8, u8, u8); BACKDROP_COLS]; BACKDROP_ROWS] = [
+    [(36, 61, 95), (34, 62, 88), (19, 64, 88), (15, 65, 84), (28, 64, 78)],
+    [(35, 61, 92), (26, 64, 83), (18, 64, 85), (21, 65, 80), (26, 65, 78)],
+    [(46, 62, 76), (30, 63, 84), (14, 62, 105), (12, 61, 111), (20, 63, 92)],
+    [(31, 62, 91), (13, 58, 122), (7, 51, 147), (10, 60, 113), (13, 64, 89)],
+    [(7, 54, 138), (5, 50, 149), (12, 59, 116), (12, 64, 92), (15, 64, 87)],
+    [(7, 57, 126), (12, 60, 113), (25, 63, 88), (34, 62, 88), (36, 61, 92)],
+    [(12, 59, 118), (14, 61, 106), (21, 63, 95), (30, 63, 88), (36, 61, 92)],
+    [(14, 61, 106), (10, 60, 113), (13, 60, 110), (18, 62, 99), (21, 63, 91)],
+];
+
+/// Colour of one backdrop grid cell as drawn (after the light-mode wash).
+fn backdrop_rgb(dark: bool, row: usize, col: usize) -> [f32; 3] {
+    if dark {
+        let (r, g, b) = BACKDROP_DARK[row][col];
+        [r as f32, g as f32, b as f32]
+    } else {
+        let (r, g, b) = BACKDROP_LIGHT_SRC[row][col];
+        [r, g, b].map(|v| v as f32 * (1.0 - LIGHT_WASH) + 246.0 * LIGHT_WASH)
+    }
+}
+
 /// Colour field behind the macOS glass panel: the soft blue / teal wallpaper blur of the mockup,
 /// with a warm glow on the left edge and a pale patch low on the right. Built as a mesh whose
 /// outline follows the panel's rounded corners, so the colours blend smoothly.
 fn glass_backdrop(painter: &egui::Painter, rect: Rect, radius: f32, dark: bool) {
-    const COLS: usize = 5;
-    const ROWS: usize = 8;
-    const GRID: [[(u8, u8, u8); COLS]; ROWS] = [
-        [(165, 192, 205), (112, 170, 205), (60, 160, 215), (52, 168, 212), (95, 182, 190)],
-        [(150, 188, 196), (82, 170, 205), (58, 165, 212), (68, 170, 205), (88, 178, 192)],
-        [(172, 172, 125), (92, 165, 192), (40, 132, 215), (34, 126, 220), (60, 152, 215)],
-        [(82, 142, 190), (30, 102, 205), (14, 72, 200), (30, 120, 215), (45, 160, 215)],
-        [(15, 82, 200), (10, 72, 205), (30, 112, 210), (40, 150, 210), (50, 160, 210)],
-        [(20, 100, 210), (30, 110, 200), (70, 150, 200), (120, 176, 205), (150, 186, 205)],
-        [(30, 110, 210), (40, 130, 215), (60, 150, 220), (100, 176, 225), (140, 190, 225)],
-        [(40, 130, 215), (30, 120, 215), (36, 126, 220), (50, 140, 215), (60, 150, 210)],
-    ];
+    const COLS: usize = BACKDROP_COLS;
+    const ROWS: usize = BACKDROP_ROWS;
     let smooth = |t: f32| t * t * (3.0 - 2.0 * t);
     let sample = |u: f32, v: f32| -> Color32 {
         let gx = u.clamp(0.0, 1.0) * (COLS - 1) as f32;
@@ -580,19 +620,10 @@ fn glass_backdrop(painter: &egui::Painter, rect: Rect, radius: f32, dark: bool) 
         let (fx, fy) = (smooth(gx - j as f32), smooth(gy - i as f32));
         let mut rgb = [0.0_f32; 3];
         for (k, out) in rgb.iter_mut().enumerate() {
-            let at = |r: usize, c: usize| {
-                let (r8, g8, b8) = GRID[r][c];
-                [r8, g8, b8][k] as f32
-            };
+            let at = |r: usize, c: usize| backdrop_rgb(dark, r, c)[k];
             let top = at(i, j) * (1.0 - fx) + at(i, j + 1) * fx;
             let bottom = at(i + 1, j) * (1.0 - fx) + at(i + 1, j + 1) * fx;
             *out = top * (1.0 - fy) + bottom * fy;
-        }
-        if !dark {
-            // Light mode: the same wallpaper, washed out towards white.
-            for c in rgb.iter_mut() {
-                *c = *c * 0.5 + 244.0 * 0.5;
-            }
         }
         Color32::from_rgba_unmultiplied(rgb[0] as u8, rgb[1] as u8, rgb[2] as u8, 240)
     };
@@ -3684,7 +3715,7 @@ impl eframe::App for ShelfApp {
                                     ui.label(
                                         RichText::new(format!("File requests ({})", self.room_requests.len()))
                                             .size(12.0)
-                                            .color(p.accent),
+                                            .color(p.link),
                                     );
                                     for (i, request) in self.room_requests.iter().enumerate() {
                                         ui.add(
@@ -3973,7 +4004,7 @@ impl eframe::App for ShelfApp {
                                                             room.invite_code
                                                         ))
                                                         .size(11.5)
-                                                        .color(p.accent),
+                                                        .color(p.link),
                                                     );
                                                     ui.add(
                                                         egui::Label::new(
@@ -5042,5 +5073,98 @@ impl eframe::App for ShelfApp {
 
         // Keeps countdowns and expiry ticking even when nothing else happens.
         ctx.request_repaint_after(Duration::from_millis(500));
+    }
+}
+
+#[cfg(test)]
+mod legibility_tests {
+    //! Guards the macOS glass look against unreadable text: every text colour must keep a
+    //! minimum contrast against every cell of the backdrop, bare and with a glass card on top.
+    use super::*;
+
+    fn lin(v: f32) -> f32 {
+        let v = v / 255.0;
+        if v <= 0.04045 {
+            v / 12.92
+        } else {
+            ((v + 0.055) / 1.055).powf(2.4)
+        }
+    }
+
+    fn lum(c: [f32; 3]) -> f32 {
+        0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2])
+    }
+
+    fn ratio(a: [f32; 3], b: [f32; 3]) -> f32 {
+        let (la, lb) = (lum(a), lum(b));
+        (la.max(lb) + 0.05) / (la.min(lb) + 0.05)
+    }
+
+    fn rgb(c: Color32) -> [f32; 3] {
+        [c.r() as f32, c.g() as f32, c.b() as f32]
+    }
+
+    /// egui blends premultiplied colours in gamma space: out = src + dst * (1 - src_alpha).
+    fn over(src: Color32, dst: [f32; 3]) -> [f32; 3] {
+        let a = src.a() as f32 / 255.0;
+        [
+            (src.r() as f32 + dst[0] * (1.0 - a)).min(255.0),
+            (src.g() as f32 + dst[1] * (1.0 - a)).min(255.0),
+            (src.b() as f32 + dst[2] * (1.0 - a)).min(255.0),
+        ]
+    }
+
+    /// Lowest WCAG contrast of `fg` over the whole backdrop, on the bare glass and under the
+    /// worst stacks of translucent layers (a card, a button on a card, hovered, pressed).
+    fn worst(p: &Pal, fg: Color32) -> f32 {
+        let stacks: [&[Color32]; 7] = [
+            &[],
+            &[p.card],
+            &[p.card, p.fill],
+            &[p.card, p.fill_hover],
+            &[p.card, p.fill_press],
+            &[p.fill],
+            &[p.fill_hover],
+        ];
+        let mut worst = f32::MAX;
+        for r in 0..BACKDROP_ROWS {
+            for c in 0..BACKDROP_COLS {
+                for stack in stacks {
+                    let mut bg = backdrop_rgb(p.dark, r, c);
+                    for layer in stack {
+                        bg = over(*layer, bg);
+                    }
+                    worst = worst.min(ratio(rgb(fg), bg));
+                }
+            }
+        }
+        worst
+    }
+
+    #[test]
+    fn macos_text_stays_readable_in_dark_and_light() {
+        for p in [Pal::dark(), Pal::light()] {
+            let mode = if p.dark { "dark" } else { "light" };
+            for (name, color, min) in [
+                ("text", p.text, 5.0),
+                ("text2", p.text2, 4.5),
+                ("text3", p.text3, 3.8),
+                ("link", p.link, 3.5),
+                ("red", p.red, 3.0),
+                ("good", p.good, 3.0),
+                ("orange", p.orange, 3.0),
+            ] {
+                let got = worst(&p, color);
+                assert!(got >= min, "{mode} {name}: contrast {got:.2} is below {min}");
+            }
+        }
+    }
+
+    #[test]
+    fn white_on_accent_buttons_is_readable() {
+        for p in [Pal::dark(), Pal::light()] {
+            let got = ratio(rgb(p.on_accent), rgb(p.accent));
+            assert!(got >= 4.0, "{} accent button text: {got:.2}", if p.dark { "dark" } else { "light" });
+        }
     }
 }
