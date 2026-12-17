@@ -667,7 +667,7 @@ impl OrganizerPanel {
                 }
             });
             if let Some(note) = &self.text_note {
-                ui.add(egui::Label::new(RichText::new(note).size(11.5).color(p.accent)).wrap());
+                ui.add(egui::Label::new(RichText::new(note).size(11.5).color(p.link)).wrap());
             }
             if let Some(err) = &self.text_error {
                 ui.add(egui::Label::new(RichText::new(err).size(11.5).color(p.red)).wrap());
